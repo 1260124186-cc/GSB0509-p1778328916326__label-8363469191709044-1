@@ -20,9 +20,18 @@ $tags = [];
 if (!empty($post['tags'])) {
     $tags = array_filter(array_map('trim', explode(',', $post['tags'])));
 }
+
+// 收藏相关
+$isLoggedIn = isUserLoggedIn();
+$isFavorited = false;
+if ($isLoggedIn) {
+    $isFavorited = isPostFavorited(getCurrentUserId(), $id);
+}
+
 $currentPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $isHome = $currentPath === '/' || $currentPath === '/index.php';
 $isAbout = $currentPath === '/about.php';
+$isFavorites = false;
 $navBaseClass = 'pb-1 border-b-2 border-transparent hover:border-white/70 transition-colors';
 $navActiveClass = 'pb-1 border-b-2 border-white/90';
 
@@ -152,6 +161,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <nav class="hidden md:flex items-center space-x-6">
                     <a href="/" class="<?php echo $isHome ? $navActiveClass : $navBaseClass; ?>">首页</a>
                     <a href="/about.php" class="<?php echo $isAbout ? $navActiveClass : $navBaseClass; ?>">关于我</a>
+                    <?php if ($isLoggedIn): ?>
+                        <a href="/my-favorites.php" class="<?php echo $isFavorites ? $navActiveClass : $navBaseClass; ?>">我的收藏</a>
+                        <a href="/login.php?action=logout" class="<?php echo $navBaseClass; ?>">退出 (<?php echo e(getCurrentUsername()); ?>)</a>
+                    <?php else: ?>
+                        <a href="/login.php?redirect=<?php echo urlencode($_SERVER['REQUEST_URI']); ?>" class="<?php echo $navBaseClass; ?>">登录</a>
+                    <?php endif; ?>
                     <a href="http://localhost:8000/admin" target="_blank" class="<?php echo $navBaseClass; ?>">
                         后台管理
                     </a>
@@ -166,6 +181,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div id="mobileMenu" class="hidden md:hidden mt-4 pb-4 border-t border-white/20 pt-4">
                 <a href="/" class="block py-2 <?php echo $isHome ? 'font-semibold underline' : ''; ?>">首页</a>
                 <a href="/about.php" class="block py-2 <?php echo $isAbout ? 'font-semibold underline' : ''; ?>">关于我</a>
+                <?php if ($isLoggedIn): ?>
+                    <a href="/my-favorites.php" class="block py-2 <?php echo $isFavorites ? 'font-semibold underline' : ''; ?>">我的收藏</a>
+                    <a href="/login.php?action=logout" class="block py-2">退出 (<?php echo e(getCurrentUsername()); ?>)</a>
+                <?php else: ?>
+                    <a href="/login.php?redirect=<?php echo urlencode($_SERVER['REQUEST_URI']); ?>" class="block py-2">登录</a>
+                <?php endif; ?>
                 <a href="http://localhost:8000/admin" target="_blank" class="block py-2">后台管理</a>
             </div>
         </div>
@@ -214,33 +235,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </h1>
 
                         <!-- 元信息 -->
-                        <div class="flex items-center text-sm text-gray-500 mb-8 pb-8 border-b border-gray-100">
-                            <span class="flex items-center mr-6">
-                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                </svg>
-                                <?php echo e($post['author_name']); ?>
-                            </span>
-                            <span class="flex items-center mr-6">
-                                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                                发布于
-                                <?php echo formatDate($post['created_at']); ?>
-                            </span>
-                            <?php if ($post['updated_at'] !== $post['created_at']): ?>
+                        <div class="flex flex-wrap items-center justify-between text-sm text-gray-500 mb-8 pb-8 border-b border-gray-100">
+                            <div class="flex flex-wrap items-center gap-4 mb-4 md:mb-0">
                                 <span class="flex items-center">
                                     <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                     </svg>
-                                    更新于
-                                    <?php echo formatDate($post['updated_at']); ?>
+                                    <?php echo e($post['author_name']); ?>
                                 </span>
-                            <?php endif; ?>
+                                <span class="flex items-center">
+                                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    发布于
+                                    <?php echo formatDate($post['created_at']); ?>
+                                </span>
+                                <?php if ($post['updated_at'] !== $post['created_at']): ?>
+                                    <span class="flex items-center">
+                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                        </svg>
+                                        更新于
+                                        <?php echo formatDate($post['updated_at']); ?>
+                                    </span>
+                                <?php endif; ?>
+                            </div>
+                            <!-- 收藏按钮 -->
+                            <div>
+                                <?php if ($isLoggedIn): ?>
+                                    <button id="favoriteBtn" data-post-id="<?php echo $id; ?>" data-favorited="<?php echo $isFavorited ? 'true' : 'false'; ?>"
+                                        class="inline-flex items-center px-4 py-2 rounded-full transition-all <?php echo $isFavorited ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'; ?>">
+                                        <svg id="favoriteIcon" class="w-5 h-5 mr-1" fill="<?php echo $isFavorited ? 'currentColor' : 'none'; ?>" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                        </svg>
+                                        <span id="favoriteText"><?php echo $isFavorited ? '已收藏' : '收藏'; ?></span>
+                                    </button>
+                                <?php else: ?>
+                                    <a href="/login.php?redirect=<?php echo urlencode($_SERVER['REQUEST_URI']); ?>"
+                                        class="inline-flex items-center px-4 py-2 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition-all">
+                                        <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                        </svg>
+                                        <span>收藏</span>
+                                    </a>
+                                <?php endif; ?>
+                            </div>
                         </div>
+
+                        <!-- 收藏提示消息 -->
+                        <div id="favoriteMessage" class="mb-6 p-4 rounded-lg hidden"></div>
 
                         <!-- 文章内容 -->
                         <div class="prose max-w-none">
@@ -368,6 +416,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                             field.focus();
                                             return;
                                         }
+                                    }
+                                });
+                            }
+                        </script>
+
+                        <!-- 收藏功能脚本 -->
+                        <script>
+                            const favoriteBtn = document.getElementById('favoriteBtn');
+                            if (favoriteBtn) {
+                                favoriteBtn.addEventListener('click', async () => {
+                                    const postId = favoriteBtn.getAttribute('data-post-id');
+                                    const isFavorited = favoriteBtn.getAttribute('data-favorited') === 'true';
+                                    const favoriteIcon = document.getElementById('favoriteIcon');
+                                    const favoriteText = document.getElementById('favoriteText');
+                                    const favoriteMessage = document.getElementById('favoriteMessage');
+
+                                    // 禁用按钮防止重复点击
+                                    favoriteBtn.disabled = true;
+
+                                    try {
+                                        const formData = new FormData();
+                                        formData.append('post_id', postId);
+                                        formData.append('action', 'toggle');
+
+                                        const response = await fetch('/favorite-action.php', {
+                                            method: 'POST',
+                                            body: formData
+                                        });
+
+                                        const data = await response.json();
+
+                                        if (data.success) {
+                                            // 更新 UI
+                                            if (data.favorited) {
+                                                favoriteBtn.classList.remove('bg-gray-100', 'text-gray-600', 'hover:bg-gray-200');
+                                                favoriteBtn.classList.add('bg-red-100', 'text-red-600', 'hover:bg-red-200');
+                                                favoriteIcon.setAttribute('fill', 'currentColor');
+                                                favoriteText.textContent = '已收藏';
+                                                favoriteBtn.setAttribute('data-favorited', 'true');
+                                            } else {
+                                                favoriteBtn.classList.remove('bg-red-100', 'text-red-600', 'hover:bg-red-200');
+                                                favoriteBtn.classList.add('bg-gray-100', 'text-gray-600', 'hover:bg-gray-200');
+                                                favoriteIcon.setAttribute('fill', 'none');
+                                                favoriteText.textContent = '收藏';
+                                                favoriteBtn.setAttribute('data-favorited', 'false');
+                                            }
+
+                                            // 显示提示消息
+                                            if (favoriteMessage) {
+                                                favoriteMessage.textContent = data.message;
+                                                favoriteMessage.classList.remove('hidden', 'bg-green-50', 'text-green-700', 'border-green-200', 'bg-red-50', 'text-red-700', 'border-red-200');
+                                                favoriteMessage.classList.add(data.favorited ? 'bg-green-50' : 'bg-blue-50', data.favorited ? 'text-green-700' : 'text-blue-700', 'border', data.favorited ? 'border-green-200' : 'border-blue-200');
+                                                setTimeout(() => {
+                                                    favoriteMessage.classList.add('hidden');
+                                                }, 3000);
+                                            }
+                                        } else if (data.need_login) {
+                                            // 需要登录，跳转到登录页
+                                            window.location.href = '/login.php?redirect=' + encodeURIComponent(window.location.href);
+                                        } else {
+                                            if (favoriteMessage) {
+                                                favoriteMessage.textContent = data.message;
+                                                favoriteMessage.classList.remove('hidden', 'bg-green-50', 'text-green-700', 'border-green-200');
+                                                favoriteMessage.classList.add('bg-red-50', 'text-red-700', 'border', 'border-red-200');
+                                                setTimeout(() => {
+                                                    favoriteMessage.classList.add('hidden');
+                                                }, 3000);
+                                            }
+                                        }
+                                    } catch (error) {
+                                        console.error('收藏操作失败:', error);
+                                    } finally {
+                                        favoriteBtn.disabled = false;
                                     }
                                 });
                             }

@@ -91,7 +91,7 @@ INSERT INTO categories (name) VALUES
 -- 初始化文章
 -- ============================================
 INSERT INTO posts (user_id, category_id, title, content, excerpt, status) VALUES
-(1, 1, '欢迎使用 PHP-Blog 博客系统', 
+(1, 1, '欢迎使用 PHP-Blog 博客系统',
 '<h2>🎉 欢迎来到 PHP-Blog</h2>
 <p>这是一个轻量级、易于部署和管理的个人博客系统，专为个人用户、开发者或小型团队设计。</p>
 
@@ -244,3 +244,18 @@ INSERT INTO comments (post_id, author_name, author_email, content, status) VALUE
 (3, '赵六', 'zhaoliu@example.com', '写得太好了，受益匪浅。', 'approved'),
 (4, '小明', 'xiaoming@example.com', 'MySQL 优化确实很重要，学到了！', 'approved'),
 (5, '小红', 'xiaohong@example.com', 'Docker 部署确实方便，一键启动真的很爽！', 'pending');
+
+-- ============================================
+-- 收藏表
+-- ============================================
+CREATE TABLE IF NOT EXISTS favorites (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    post_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_user_post (user_id, post_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+    INDEX idx_user_id (user_id),
+    INDEX idx_post_id (post_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

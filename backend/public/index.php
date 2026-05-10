@@ -1,7 +1,7 @@
 <?php
 /**
  * 后端入口文件
- * 
+ *
  * 处理所有后台管理请求
  */
 
@@ -33,6 +33,7 @@ use App\Controllers\PostController;
 use App\Controllers\CategoryController;
 use App\Controllers\CommentController;
 use App\Controllers\UserController;
+use App\Controllers\FavoriteController;
 
 // 创建路由实例
 $router = new Router();
@@ -183,6 +184,21 @@ $router->post('/admin/users/{id}/update', function ($id) use ($authController) {
 $router->post('/admin/users/{id}/delete', function ($id) use ($authController) {
     $authController->requireLogin();
     (new UserController())->delete($id);
+});
+
+// ==================
+// 收藏 API（无需登录，前端自行管理用户）
+// ==================
+$router->post('/api/favorites/toggle', function () {
+    (new FavoriteController())->toggle();
+});
+
+$router->get('/api/favorites/check', function () {
+    (new FavoriteController())->check();
+});
+
+$router->get('/api/favorites/list', function () {
+    (new FavoriteController())->list();
 });
 
 // 分发请求

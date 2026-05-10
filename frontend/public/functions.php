@@ -3,6 +3,11 @@
  * 前台数据库连接和辅助函数
  */
 
+// 启动 Session
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 // 数据库连接
 function getDb(): PDO
 {
@@ -32,10 +37,10 @@ function getDb(): PDO
 // 获取所有分类（带文章数量）
 function getCategories(): array
 {
-    $sql = "SELECT c.*, COUNT(p.id) as post_count 
-            FROM categories c 
-            LEFT JOIN posts p ON c.id = p.category_id AND p.status = 'published' 
-            GROUP BY c.id 
+    $sql = "SELECT c.*, COUNT(p.id) as post_count
+            FROM categories c
+            LEFT JOIN posts p ON c.id = p.category_id AND p.status = 'published'
+            GROUP BY c.id
             ORDER BY c.name ASC";
     return getDb()->query($sql)->fetchAll();
 }
@@ -62,12 +67,12 @@ function getPosts(int $page = 1, int $perPage = 5): array
     $page = min($page, $totalPages);
     $offset = ($page - 1) * $perPage;
 
-    $sql = "SELECT p.*, c.name as category_name, u.username as author_name 
-            FROM posts p 
-            LEFT JOIN categories c ON p.category_id = c.id 
-            LEFT JOIN users u ON p.user_id = u.id 
-            WHERE p.status = 'published' 
-            ORDER BY p.created_at DESC 
+    $sql = "SELECT p.*, c.name as category_name, u.username as author_name
+            FROM posts p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN users u ON p.user_id = u.id
+            WHERE p.status = 'published'
+            ORDER BY p.created_at DESC
             LIMIT {$perPage} OFFSET {$offset}";
 
     $stmt = getDb()->prepare($sql);
@@ -86,10 +91,10 @@ function getPosts(int $page = 1, int $perPage = 5): array
 // 获取单篇文章详情
 function getPost(int $id): ?array
 {
-    $sql = "SELECT p.*, c.name as category_name, u.username as author_name 
-            FROM posts p 
-            LEFT JOIN categories c ON p.category_id = c.id 
-            LEFT JOIN users u ON p.user_id = u.id 
+    $sql = "SELECT p.*, c.name as category_name, u.username as author_name
+            FROM posts p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN users u ON p.user_id = u.id
             WHERE p.id = ? AND p.status = 'published'";
 
     $stmt = getDb()->prepare($sql);
@@ -129,12 +134,12 @@ function getPostsByCategory(int $categoryId, int $page = 1, int $perPage = 5): a
     $page = min($page, $totalPages);
     $offset = ($page - 1) * $perPage;
 
-    $sql = "SELECT p.*, c.name as category_name, u.username as author_name 
-            FROM posts p 
-            LEFT JOIN categories c ON p.category_id = c.id 
-            LEFT JOIN users u ON p.user_id = u.id 
-            WHERE p.category_id = ? AND p.status = 'published' 
-            ORDER BY p.created_at DESC 
+    $sql = "SELECT p.*, c.name as category_name, u.username as author_name
+            FROM posts p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN users u ON p.user_id = u.id
+            WHERE p.category_id = ? AND p.status = 'published'
+            ORDER BY p.created_at DESC
             LIMIT {$perPage} OFFSET {$offset}";
 
     $stmt = getDb()->prepare($sql);
@@ -187,12 +192,12 @@ function searchPosts(string $keyword, int $page = 1, int $perPage = 5, ?int $cat
     }
     $offset = ($page - 1) * $perPage;
 
-    $sql = "SELECT p.*, c.name as category_name, u.username as author_name 
-            FROM posts p 
-            LEFT JOIN categories c ON p.category_id = c.id 
-            LEFT JOIN users u ON p.user_id = u.id 
+    $sql = "SELECT p.*, c.name as category_name, u.username as author_name
+            FROM posts p
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN users u ON p.user_id = u.id
             WHERE {$whereSql}
-            ORDER BY p.created_at DESC 
+            ORDER BY p.created_at DESC
             LIMIT {$perPage} OFFSET {$offset}";
 
     $stmt = getDb()->prepare($sql);
@@ -218,4 +223,149 @@ function formatDate(string $date): string
 function e(string $str): string
 {
     return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
+}
+
+// ====================
+// 用户认证相关函数
+// ====================
+
+// 检查用户是否已登录
+function isUserLoggedIn(): bool
+{
+    return isset($_SESSION['frontend_user_id']) && !empty($_SESSION['frontend_user_id']);
+}
+
+// 获取当前登录用户ID
+function getCurrentUserId(): ?int
+{
+    return $_SESSION['frontend_user_id'] ?? null;
+}
+
+// 获取当前登录用户名
+function getCurrentUsername(): ?string
+{
+    return $_SESSION['frontend_username'] ?? null;
+}
+
+// 用户登录
+function frontendLogin(string $username, string $password): ?array
+{
+    $sql = "SELECT * FROM users WHERE username = ?";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$username]);
+    $user = $stmt->fetch();
+
+    if ($user && password_verify($password, $user['password'])) {
+        $_SESSION['frontend_user_id'] = (int) $user['id'];
+        $_SESSION['frontend_username'] = $user['username'];
+        return $user;
+    }
+
+    return null;
+}
+
+// 用户登出
+function frontendLogout(): void
+{
+    unset($_SESSION['frontend_user_id']);
+    unset($_SESSION['frontend_username']);
+}
+
+// ====================
+// 收藏相关函数
+// ====================
+
+// 检查用户是否已收藏某篇文章
+function isPostFavorited(int $userId, int $postId): bool
+{
+    $sql = "SELECT COUNT(*) as count FROM favorites WHERE user_id = ? AND post_id = ?";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId, $postId]);
+    $result = $stmt->fetch();
+    return (int) ($result['count'] ?? 0) > 0;
+}
+
+// 添加收藏
+function addFavorite(int $userId, int $postId): bool
+{
+    if (isPostFavorited($userId, $postId)) {
+        return true;
+    }
+    $sql = "INSERT INTO favorites (user_id, post_id) VALUES (?, ?)";
+    $stmt = getDb()->prepare($sql);
+    return $stmt->execute([$userId, $postId]);
+}
+
+// 取消收藏
+function removeFavorite(int $userId, int $postId): bool
+{
+    $sql = "DELETE FROM favorites WHERE user_id = ? AND post_id = ?";
+    $stmt = getDb()->prepare($sql);
+    return $stmt->execute([$userId, $postId]);
+}
+
+// 切换收藏状态
+function toggleFavorite(int $userId, int $postId): array
+{
+    if (isPostFavorited($userId, $postId)) {
+        removeFavorite($userId, $postId);
+        return ['favorited' => false, 'message' => '已取消收藏'];
+    } else {
+        addFavorite($userId, $postId);
+        return ['favorited' => true, 'message' => '收藏成功'];
+    }
+}
+
+// 获取用户收藏的文章列表（分页）
+function getUserFavorites(int $userId, int $page = 1, int $perPage = 10): array
+{
+    $page = max(1, (int) $page);
+    $perPage = max(1, (int) $perPage);
+
+    $countSql = "SELECT COUNT(*) as count FROM favorites f
+                 LEFT JOIN posts p ON f.post_id = p.id
+                 WHERE f.user_id = ? AND p.status = 'published'";
+    $countStmt = getDb()->prepare($countSql);
+    $countStmt->execute([$userId]);
+    $total = (int) $countStmt->fetch()['count'];
+    $totalPages = $total > 0 ? (int) ceil($total / $perPage) : 0;
+    if ($totalPages > 0) {
+        $page = min($page, $totalPages);
+    } else {
+        $page = 1;
+    }
+    $offset = ($page - 1) * $perPage;
+
+    $sql = "SELECT p.*, c.name as category_name, u.username as author_name, f.created_at as favorited_at
+            FROM favorites f
+            LEFT JOIN posts p ON f.post_id = p.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN users u ON p.user_id = u.id
+            WHERE f.user_id = ? AND p.status = 'published'
+            ORDER BY f.created_at DESC
+            LIMIT {$perPage} OFFSET {$offset}";
+
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId]);
+    $items = $stmt->fetchAll();
+
+    return [
+        'items' => $items,
+        'total' => $total,
+        'page' => $page,
+        'perPage' => $perPage,
+        'totalPages' => $totalPages
+    ];
+}
+
+// 获取用户收藏数量
+function getUserFavoriteCount(int $userId): int
+{
+    $sql = "SELECT COUNT(*) as count FROM favorites f
+             LEFT JOIN posts p ON f.post_id = p.id
+             WHERE f.user_id = ? AND p.status = 'published'";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId]);
+    $result = $stmt->fetch();
+    return (int) ($result['count'] ?? 0);
 }
