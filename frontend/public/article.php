@@ -16,6 +16,7 @@ if (!$post) {
 $comments = getComments($id);
 $categories = getCategories();
 $latestPosts = getLatestPosts(5);
+$favorited = isFavorited($id);
 $tags = [];
 if (!empty($post['tags'])) {
     $tags = array_filter(array_map('trim', explode(',', $post['tags'])));
@@ -23,8 +24,26 @@ if (!empty($post['tags'])) {
 $currentPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $isHome = $currentPath === '/' || $currentPath === '/index.php';
 $isAbout = $currentPath === '/about.php';
+$isFavorites = $currentPath === '/favorites.php';
 $navBaseClass = 'pb-1 border-b-2 border-transparent hover:border-white/70 transition-colors';
 $navActiveClass = 'pb-1 border-b-2 border-white/90';
+
+// 处理收藏操作
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    if ($_POST['action'] === 'toggle_favorite') {
+        $favPostId = (int) ($_POST['post_id'] ?? 0);
+        if ($favPostId > 0) {
+            $userId = getLoggedInUserId();
+            if ($userId === 0) {
+                header('Location: /login.php?redirect=' . urlencode('/article.php?id=' . $favPostId));
+                exit;
+            }
+            toggleFavorite($favPostId);
+            header('Location: /article.php?id=' . $favPostId);
+            exit;
+        }
+    }
+}
 
 // 处理评论提交
 $message = null;
@@ -152,6 +171,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <nav class="hidden md:flex items-center space-x-6">
                     <a href="/" class="<?php echo $isHome ? $navActiveClass : $navBaseClass; ?>">首页</a>
                     <a href="/about.php" class="<?php echo $isAbout ? $navActiveClass : $navBaseClass; ?>">关于我</a>
+                    <a href="/favorites.php" class="<?php echo $isFavorites ? $navActiveClass : $navBaseClass; ?>">我的收藏</a>
                     <a href="http://localhost:8000/admin" target="_blank" class="<?php echo $navBaseClass; ?>">
                         后台管理
                     </a>
@@ -166,6 +186,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div id="mobileMenu" class="hidden md:hidden mt-4 pb-4 border-t border-white/20 pt-4">
                 <a href="/" class="block py-2 <?php echo $isHome ? 'font-semibold underline' : ''; ?>">首页</a>
                 <a href="/about.php" class="block py-2 <?php echo $isAbout ? 'font-semibold underline' : ''; ?>">关于我</a>
+                <a href="/favorites.php" class="block py-2 <?php echo $isFavorites ? 'font-semibold underline' : ''; ?>">我的收藏</a>
                 <a href="http://localhost:8000/admin" target="_blank" class="block py-2">后台管理</a>
             </div>
         </div>
@@ -246,6 +267,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="prose max-w-none">
                             <?php echo $post['content']; ?>
                         </div>
+                    </div>
+
+                    <div class="px-6 md:px-10 pb-6 md:pb-10 border-t border-gray-100 pt-6">
+                        <form method="POST" action="/article.php?id=<?php echo $id; ?>" class="inline-block">
+                            <input type="hidden" name="action" value="toggle_favorite">
+                            <input type="hidden" name="post_id" value="<?php echo $id; ?>">
+                            <button type="submit"
+                                class="inline-flex items-center px-5 py-2.5 rounded-lg font-medium transition-all duration-200 cursor-pointer <?php echo $favorited ? 'bg-red-50 text-red-600 border border-red-200 hover:bg-red-100' : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200'; ?>">
+                                <svg class="w-5 h-5 mr-2" fill="<?php echo $favorited ? 'currentColor' : 'none'; ?>" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                </svg>
+                                <?php echo $favorited ? '已收藏' : '收藏文章'; ?>
+                            </button>
+                        </form>
                     </div>
                 </div>
 

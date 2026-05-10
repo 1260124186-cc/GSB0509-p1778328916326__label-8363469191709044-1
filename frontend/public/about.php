@@ -7,6 +7,7 @@ $categories = getCategories();
 $currentPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $isHome = $currentPath === '/' || $currentPath === '/index.php';
 $isAbout = $currentPath === '/about.php';
+$isFavorites = $currentPath === '/favorites.php';
 $navBaseClass = 'pb-1 border-b-2 border-transparent hover:border-white/70 transition-colors';
 $navActiveClass = 'pb-1 border-b-2 border-white/90';
 ?>
@@ -40,6 +41,7 @@ $navActiveClass = 'pb-1 border-b-2 border-white/90';
                 <nav class="hidden md:flex items-center space-x-6">
                     <a href="/" class="<?php echo $isHome ? $navActiveClass : $navBaseClass; ?>">首页</a>
                     <a href="/about.php" class="<?php echo $isAbout ? $navActiveClass : $navBaseClass; ?>">关于我</a>
+                    <a href="/favorites.php" class="<?php echo $isFavorites ? $navActiveClass : $navBaseClass; ?>">我的收藏</a>
                     <a href="http://localhost:8000/admin" target="_blank" class="<?php echo $navBaseClass; ?>">
                         后台管理
                     </a>
@@ -54,6 +56,7 @@ $navActiveClass = 'pb-1 border-b-2 border-white/90';
             <div id="mobileMenu" class="hidden md:hidden mt-4 pb-4 border-t border-white/20 pt-4">
                 <a href="/" class="block py-2 <?php echo $isHome ? 'font-semibold underline' : ''; ?>">首页</a>
                 <a href="/about.php" class="block py-2 <?php echo $isAbout ? 'font-semibold underline' : ''; ?>">关于我</a>
+                <a href="/favorites.php" class="block py-2 <?php echo $isFavorites ? 'font-semibold underline' : ''; ?>">我的收藏</a>
                 <a href="http://localhost:8000/admin" target="_blank" class="block py-2">后台管理</a>
             </div>
         </div>
