@@ -40,6 +40,20 @@ function getCategories(): array
     return getDb()->query($sql)->fetchAll();
 }
 
+function getFavoriteCategories(int $userId): array
+{
+    $sql = "SELECT c.*, COUNT(f.id) as post_count
+            FROM categories c
+            INNER JOIN posts p ON c.id = p.category_id AND p.status = 'published'
+            INNER JOIN favorites f ON f.post_id = p.id AND f.user_id = ?
+            GROUP BY c.id
+            HAVING post_count > 0
+            ORDER BY c.name ASC";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId]);
+    return $stmt->fetchAll();
+}
+
 // 获取最新文章
 function getLatestPosts(int $limit = 5): array
 {
@@ -218,4 +232,141 @@ function formatDate(string $date): string
 function e(string $str): string
 {
     return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
+}
+
+function ensureSession(): void
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+}
+
+function getLoggedInUserId(): int
+{
+    ensureSession();
+    return (int) ($_SESSION['user_id'] ?? 0);
+}
+
+function getLoggedInUsername(): string
+{
+    ensureSession();
+    return $_SESSION['username'] ?? '';
+}
+
+function frontendLogin(string $username, string $password): bool
+{
+    ensureSession();
+
+    $sql = "SELECT id, username, password, role FROM users WHERE username = ?";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$username]);
+    $user = $stmt->fetch();
+
+    if (!$user || !password_verify($password, $user['password'])) {
+        return false;
+    }
+
+    $_SESSION['user_id'] = $user['id'];
+    $_SESSION['username'] = $user['username'];
+    $_SESSION['role'] = $user['role'];
+    return true;
+}
+
+function frontendLogout(): void
+{
+    ensureSession();
+    $_SESSION = [];
+    session_destroy();
+}
+
+function isFavorited(int $postId): bool
+{
+    $userId = getLoggedInUserId();
+    if ($userId === 0) {
+        return false;
+    }
+
+    $sql = "SELECT id FROM favorites WHERE user_id = ? AND post_id = ?";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId, $postId]);
+    return $stmt->fetch() !== false;
+}
+
+function toggleFavorite(int $postId): bool
+{
+    $userId = getLoggedInUserId();
+    if ($userId === 0 || $postId <= 0) {
+        return false;
+    }
+
+    $sql = "SELECT id FROM favorites WHERE user_id = ? AND post_id = ?";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId, $postId]);
+    $existing = $stmt->fetch();
+
+    if ($existing) {
+        $delSql = "DELETE FROM favorites WHERE id = ?";
+        $delStmt = getDb()->prepare($delSql);
+        $delStmt->execute([$existing['id']]);
+        return false;
+    }
+
+    $insSql = "INSERT INTO favorites (user_id, post_id) VALUES (?, ?)";
+    $insStmt = getDb()->prepare($insSql);
+    $insStmt->execute([$userId, $postId]);
+    return true;
+}
+
+function removeFavorite(int $postId): bool
+{
+    $userId = getLoggedInUserId();
+    if ($userId === 0 || $postId <= 0) {
+        return false;
+    }
+
+    $sql = "DELETE FROM favorites WHERE user_id = ? AND post_id = ?";
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId, $postId]);
+    return $stmt->rowCount() > 0;
+}
+
+function getFavoritePosts(int $page = 1, int $perPage = 5): array
+{
+    $userId = getLoggedInUserId();
+
+    if ($userId === 0) {
+        return ['items' => [], 'total' => 0, 'page' => 1, 'perPage' => $perPage, 'totalPages' => 0];
+    }
+
+    $page = max(1, (int) $page);
+    $perPage = max(1, (int) $perPage);
+
+    $countSql = "SELECT COUNT(*) as count FROM favorites WHERE user_id = ?";
+    $countStmt = getDb()->prepare($countSql);
+    $countStmt->execute([$userId]);
+    $total = (int) $countStmt->fetch()['count'];
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    $page = min($page, $totalPages);
+    $offset = ($page - 1) * $perPage;
+
+    $sql = "SELECT f.created_at as favorited_at, p.*, c.name as category_name, u.username as author_name
+            FROM favorites f
+            INNER JOIN posts p ON f.post_id = p.id
+            LEFT JOIN categories c ON p.category_id = c.id
+            LEFT JOIN users u ON p.user_id = u.id
+            WHERE f.user_id = ? AND p.status = 'published'
+            ORDER BY f.created_at DESC
+            LIMIT {$perPage} OFFSET {$offset}";
+
+    $stmt = getDb()->prepare($sql);
+    $stmt->execute([$userId]);
+    $items = $stmt->fetchAll();
+
+    return [
+        'items' => $items,
+        'total' => $total,
+        'page' => $page,
+        'perPage' => $perPage,
+        'totalPages' => $totalPages
+    ];
 }
