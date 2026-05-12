@@ -13,6 +13,17 @@ if (!$post) {
     exit;
 }
 
+// 处理收藏操作
+$favoriteMessage = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle_favorite') {
+    $result = toggleFavorite($id);
+    $favoriteMessage = $result;
+}
+
+$isFavorited = isFavorited($id);
+$favoriteCount = getFavoriteCount($id);
+$isLoggedIn = isLoggedIn();
+
 $comments = getComments($id);
 $categories = getCategories();
 $latestPosts = getLatestPosts(5);
@@ -23,6 +34,8 @@ if (!empty($post['tags'])) {
 $currentPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $isHome = $currentPath === '/' || $currentPath === '/index.php';
 $isAbout = $currentPath === '/about.php';
+$isFavorites = $currentPath === '/favorites.php';
+$currentUser = getCurrentUser();
 $navBaseClass = 'pb-1 border-b-2 border-transparent hover:border-white/70 transition-colors';
 $navActiveClass = 'pb-1 border-b-2 border-white/90';
 
@@ -151,10 +164,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </a>
                 <nav class="hidden md:flex items-center space-x-6">
                     <a href="/" class="<?php echo $isHome ? $navActiveClass : $navBaseClass; ?>">首页</a>
+                    <?php if ($isLoggedIn): ?>
+                        <a href="/favorites.php" class="<?php echo $isFavorites ? $navActiveClass : $navBaseClass; ?>">我的收藏</a>
+                    <?php endif; ?>
                     <a href="/about.php" class="<?php echo $isAbout ? $navActiveClass : $navBaseClass; ?>">关于我</a>
                     <a href="http://localhost:8000/admin" target="_blank" class="<?php echo $navBaseClass; ?>">
                         后台管理
                     </a>
+                    <?php if ($isLoggedIn): ?>
+                        <div class="flex items-center space-x-2 border-l border-white/30 pl-6">
+                            <span class="text-sm">欢迎，<?php echo e($currentUser['username']); ?></span>
+                            <a href="/login.php?logout=1"
+                                class="text-sm px-3 py-1 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                                退出
+                            </a>
+                        </div>
+                    <?php else: ?>
+                        <a href="/login.php"
+                            class="text-sm px-4 py-1.5 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                            登录 / 注册
+                        </a>
+                    <?php endif; ?>
                 </nav>
                 <button class="md:hidden" onclick="document.getElementById('mobileMenu').classList.toggle('hidden')">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -165,8 +195,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div id="mobileMenu" class="hidden md:hidden mt-4 pb-4 border-t border-white/20 pt-4">
                 <a href="/" class="block py-2 <?php echo $isHome ? 'font-semibold underline' : ''; ?>">首页</a>
+                <?php if ($isLoggedIn): ?>
+                    <a href="/favorites.php" class="block py-2 <?php echo $isFavorites ? 'font-semibold underline' : ''; ?>">我的收藏</a>
+                <?php endif; ?>
                 <a href="/about.php" class="block py-2 <?php echo $isAbout ? 'font-semibold underline' : ''; ?>">关于我</a>
                 <a href="http://localhost:8000/admin" target="_blank" class="block py-2">后台管理</a>
+                <div class="mt-4 pt-4 border-t border-white/20">
+                    <?php if ($isLoggedIn): ?>
+                        <p class="text-sm mb-2">欢迎，<?php echo e($currentUser['username']); ?></p>
+                        <a href="/login.php?logout=1"
+                            class="inline-block text-sm px-3 py-1 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                            退出登录
+                        </a>
+                    <?php else: ?>
+                        <a href="/login.php"
+                            class="inline-block text-sm px-4 py-1.5 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                            登录 / 注册
+                        </a>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </header>
@@ -209,9 +256,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <?php endif; ?>
 
                         <!-- 标题 -->
-                        <h1 class="text-2xl md:text-3xl font-bold text-gray-800 mb-6 serif leading-tight">
-                            <?php echo e($post['title']); ?>
-                        </h1>
+                        <div class="flex items-start justify-between mb-6">
+                            <h1 class="text-2xl md:text-3xl font-bold text-gray-800 serif leading-tight flex-1">
+                                <?php echo e($post['title']); ?>
+                            </h1>
+                            <!-- 收藏按钮 -->
+                            <form method="POST" class="ml-4 flex-shrink-0" id="favoriteForm">
+                                <input type="hidden" name="action" value="toggle_favorite">
+                                <button type="submit"
+                                    class="flex items-center space-x-1 px-4 py-2 rounded-lg transition-all <?php echo $isFavorited ? 'bg-red-50 text-red-500 hover:bg-red-100' : 'bg-gray-50 text-gray-500 hover:bg-gray-100'; ?>"
+                                    <?php echo !$isLoggedIn ? 'onclick="event.preventDefault(); window.location.href=\'/login.php\';"' : ''; ?>>
+                                    <svg class="w-5 h-5 <?php echo $isFavorited ? 'fill-current' : ''; ?>" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                                    </svg>
+                                    <span class="text-sm font-medium">
+                                        <?php echo $isFavorited ? '已收藏' : '收藏'; ?>
+                                        <span class="text-xs">(<?php echo $favoriteCount; ?>)</span>
+                                    </span>
+                                </button>
+                            </form>
+                        </div>
+
+                        <!-- 收藏提示消息 -->
+                        <?php if ($favoriteMessage): ?>
+                            <div id="favoriteMessage"
+                                class="mb-4 p-3 rounded-lg text-sm <?php echo $favoriteMessage['success'] ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'; ?>">
+                                <?php echo e($favoriteMessage['message']); ?>
+                            </div>
+                            <script>
+                                setTimeout(() => {
+                                    const msg = document.getElementById('favoriteMessage');
+                                    if (msg) msg.style.display = 'none';
+                                }, 3000);
+                            </script>
+                        <?php endif; ?>
 
                         <!-- 元信息 -->
                         <div class="flex items-center text-sm text-gray-500 mb-8 pb-8 border-b border-gray-100">
