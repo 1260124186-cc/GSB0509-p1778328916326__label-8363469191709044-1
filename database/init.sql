@@ -91,7 +91,7 @@ INSERT INTO categories (name) VALUES
 -- 初始化文章
 -- ============================================
 INSERT INTO posts (user_id, category_id, title, content, excerpt, status) VALUES
-(1, 1, '欢迎使用 PHP-Blog 博客系统', 
+(1, 1, '欢迎使用 PHP-Blog 博客系统',
 '<h2>🎉 欢迎来到 PHP-Blog</h2>
 <p>这是一个轻量级、易于部署和管理的个人博客系统，专为个人用户、开发者或小型团队设计。</p>
 
@@ -233,6 +233,21 @@ services:
 </ul>',
 'Docker 可以将应用及其依赖打包成一个容器，实现一次构建、到处运行。',
 'published');
+
+-- ============================================
+-- 收藏表
+-- ============================================
+CREATE TABLE IF NOT EXISTS favorites (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    post_id INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE,
+    UNIQUE KEY unique_user_post (user_id, post_id),
+    INDEX idx_user_id (user_id),
+    INDEX idx_post_id (post_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
 -- 初始化评论

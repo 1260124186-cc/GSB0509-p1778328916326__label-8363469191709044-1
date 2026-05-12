@@ -7,6 +7,9 @@ $categories = getCategories();
 $currentPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $isHome = $currentPath === '/' || $currentPath === '/index.php';
 $isAbout = $currentPath === '/about.php';
+$isFavorites = $currentPath === '/favorites.php';
+$isLoggedIn = isLoggedIn();
+$currentUser = getCurrentUser();
 $navBaseClass = 'pb-1 border-b-2 border-transparent hover:border-white/70 transition-colors';
 $navActiveClass = 'pb-1 border-b-2 border-white/90';
 ?>
@@ -39,10 +42,27 @@ $navActiveClass = 'pb-1 border-b-2 border-white/90';
                 </a>
                 <nav class="hidden md:flex items-center space-x-6">
                     <a href="/" class="<?php echo $isHome ? $navActiveClass : $navBaseClass; ?>">首页</a>
+                    <?php if ($isLoggedIn): ?>
+                        <a href="/favorites.php" class="<?php echo $isFavorites ? $navActiveClass : $navBaseClass; ?>">我的收藏</a>
+                    <?php endif; ?>
                     <a href="/about.php" class="<?php echo $isAbout ? $navActiveClass : $navBaseClass; ?>">关于我</a>
                     <a href="http://localhost:8000/admin" target="_blank" class="<?php echo $navBaseClass; ?>">
                         后台管理
                     </a>
+                    <?php if ($isLoggedIn): ?>
+                        <div class="flex items-center space-x-2 border-l border-white/30 pl-6">
+                            <span class="text-sm">欢迎，<?php echo e($currentUser['username']); ?></span>
+                            <a href="/login.php?logout=1"
+                                class="text-sm px-3 py-1 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                                退出
+                            </a>
+                        </div>
+                    <?php else: ?>
+                        <a href="/login.php"
+                            class="text-sm px-4 py-1.5 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                            登录 / 注册
+                        </a>
+                    <?php endif; ?>
                 </nav>
                 <button class="md:hidden" onclick="document.getElementById('mobileMenu').classList.toggle('hidden')">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -53,8 +73,25 @@ $navActiveClass = 'pb-1 border-b-2 border-white/90';
             </div>
             <div id="mobileMenu" class="hidden md:hidden mt-4 pb-4 border-t border-white/20 pt-4">
                 <a href="/" class="block py-2 <?php echo $isHome ? 'font-semibold underline' : ''; ?>">首页</a>
+                <?php if ($isLoggedIn): ?>
+                    <a href="/favorites.php" class="block py-2 <?php echo $isFavorites ? 'font-semibold underline' : ''; ?>">我的收藏</a>
+                <?php endif; ?>
                 <a href="/about.php" class="block py-2 <?php echo $isAbout ? 'font-semibold underline' : ''; ?>">关于我</a>
                 <a href="http://localhost:8000/admin" target="_blank" class="block py-2">后台管理</a>
+                <div class="mt-4 pt-4 border-t border-white/20">
+                    <?php if ($isLoggedIn): ?>
+                        <p class="text-sm mb-2">欢迎，<?php echo e($currentUser['username']); ?></p>
+                        <a href="/login.php?logout=1"
+                            class="inline-block text-sm px-3 py-1 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                            退出登录
+                        </a>
+                    <?php else: ?>
+                        <a href="/login.php"
+                            class="inline-block text-sm px-4 py-1.5 bg-white/20 hover:bg-white/30 rounded transition-colors">
+                            登录 / 注册
+                        </a>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </header>

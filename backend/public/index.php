@@ -1,7 +1,7 @@
 <?php
 /**
  * 后端入口文件
- * 
+ *
  * 处理所有后台管理请求
  */
 
@@ -33,6 +33,7 @@ use App\Controllers\PostController;
 use App\Controllers\CategoryController;
 use App\Controllers\CommentController;
 use App\Controllers\UserController;
+use App\Controllers\FavoriteController;
 
 // 创建路由实例
 $router = new Router();
@@ -183,6 +184,44 @@ $router->post('/admin/users/{id}/update', function ($id) use ($authController) {
 $router->post('/admin/users/{id}/delete', function ($id) use ($authController) {
     $authController->requireLogin();
     (new UserController())->delete($id);
+});
+
+// ==================
+// 收藏 API 路由
+// ==================
+$router->get('/api/favorites/check/{postId}', function ($postId) {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
+    (new FavoriteController())->check($postId);
+});
+
+$router->post('/api/favorites/add', function () {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
+    (new FavoriteController())->add();
+});
+
+$router->post('/api/favorites/remove', function () {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
+    (new FavoriteController())->remove();
+});
+
+$router->post('/api/favorites/toggle', function () {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
+    (new FavoriteController())->toggle();
+});
+
+$router->get('/api/favorites/list', function () {
+    header('Access-Control-Allow-Origin: *');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Allow-Headers: Content-Type');
+    (new FavoriteController())->list();
 });
 
 // 分发请求
